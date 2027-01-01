@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ユキマル AR</title>
+<script type="module" src="vendor/model-viewer.min.js"></script>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;font-family:system-ui,"Hiragino Sans","Noto Sans JP",sans-serif}
+model-viewer{width:100%;height:100dvh;background:#f9c2ce;--poster-color:#f9c2ce}
+#ui{position:absolute;left:0;right:0;bottom:max(16px,env(safe-area-inset-bottom));display:flex;justify-content:center;padding:0 12px;pointer-events:none}
+#moves{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:640px}
+button{pointer-events:auto;min-height:44px;padding:0 15px;border:2px solid #8c2f2b;border-radius:22px;background:#fffdf6;color:#5a1f1c;font-family:inherit;font-size:15px;font-weight:600;line-height:1;cursor:pointer}
+button[aria-pressed=true]{background:#f7b916}button:focus-visible{outline:3px solid #241a1e;outline-offset:2px}
+#ar{position:absolute;top:max(16px,env(safe-area-inset-top));right:16px;background:#c93a27;color:#fff}
+</style></head><body>
+<model-viewer id="mv" alt="赤いマフラーを巻いた眠そうなシロフクロウ「ユキマル」の3Dモデル" src="models/yukimaru_show.glb" ios-src="models/yukimaru_show.usdz"
+ ar ar-modes="webxr scene-viewer quick-look" ar-placement="floor" camera-controls touch-action="pan-y" autoplay
+ camera-orbit="12deg 84deg 1.7m" camera-target="0m 0.23m 0m" field-of-view="24deg" min-camera-orbit="auto auto 0.7m" max-camera-orbit="auto 95deg 3.5m"
+ shadow-intensity="0.7" shadow-softness="0.8" tone-mapping="neutral" interaction-prompt="none">
+ <button slot="ar-button" id="ar">ARで見る</button>
+ <div id="ui"><div id="moves" role="group" aria-label="動き"></div></div>
+</model-viewer>
+<script type="module">
+const mv=document.getElementById('mv'),box=document.getElementById('moves');
+const M={show:'ぜんぶ',idle:'うたた寝',peek:'片目でのぞく',look:'見回す',surprise:'起こされる',fluff:'羽ぶるぶる',sulk:'無言の抗議',wave:'手をふる',jump:'ジャンプ',stretch:'のび'};
+// WebXR対応端末: 全部の動きが入ったGLBを使い、AR中もその場で切り替える。
+// 非対応端末: Scene Viewer / Quick Look は1つの動きしか再生しないので、ファイルごと切り替える。
+let cur='show';
+let xr=await (navigator.xr?.isSessionSupported('immersive-ar').catch(()=>false)??false);
+if(xr) mv.src='models/yukimaru_all.glb';
+function play(k){
+  cur=k;
+  if(xr){mv.animationName=k;mv.currentTime=0;mv.play()} else mv.src=`models/yukimaru_${k}.glb`;
+  mv.iosSrc=`models/yukimaru_${k}.usdz`;
+  for(const b of box.children)b.setAttribute('aria-pressed',b.dataset.k===k);
+}
+for(const k in M){const b=document.createElement('button');b.textContent=M[k];b.dataset.k=k;b.onclick=()=>play(k);
+  b.addEventListener('beforexrselect',e=>e.preventDefault());box.append(b)}
+// WebXRの起動に失敗したら、選択中の動きだけのファイルに戻して Scene Viewer へ
+mv.addEventListener('ar-status',e=>{if(e.detail.status==='failed'&&xr){xr=false;mv.removeAttribute('animation-name');play(cur)}});
+play('show');
+</script></body></html>
